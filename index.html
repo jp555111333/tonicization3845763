@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solfège Ear Trainer</title>
+<meta name="claude:search" content="An ear-training app for movable-do solfège. It plays a tonicization (a I–IV–V7–I cadence) in a random major key, then asks you to name a note you hear or to sing a named syllable and check yourself. Answers are picked on a vertical solfège ladder from Do up to high Do. Cream paper look with rosewood accents; also called functional ear training or a tonic finder.">
+<meta name="theme-color" content="#f6f0e2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1a17" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ear Trainer">
+<style>
+/* Plan: engraver's paper, one card, ladder of eight rungs is both picture and answer pad */
+:root{--bg:#f6f0e2;--card:#fbf7ec;--ink:#2a2420;--soft:#6f655b;--line:#d9cfba;--rose:#8a3b3b;--brass:#b08d4a;--ok:#3e7a4f;--no:#a8402f;--rung:#f1e9d6}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1a17;--card:#262220;--ink:#ece3d2;--soft:#a79c8c;--line:#443d36;--rose:#d98a80;--brass:#c9a765;--ok:#7fbf8f;--no:#e08a78;--rung:#302b27}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;-webkit-tap-highlight-color:transparent}
+main{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-size:1.35rem;margin:0;letter-spacing:.01em;font-weight:600}
+h1 span{color:var(--rose)}
+.link{background:none;border:0;padding:4px 2px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+</style>
+<header>
+  <h1>Solfège <span>Ear</span> Trainer</h1>
+  <button class="link" id="aboutBtn">Settings</button>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:inset 0 0 0 4px var(--card),inset 0 0 0 5px color-mix(in srgb,var(--brass) 45%,transparent)}
+.modes{display:flex;gap:6px;margin-bottom:14px}
+.modes button{flex:1;padding:9px 6px;border:1px solid var(--line);background:transparent;border-radius:9px}
+.modes button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:var(--card)}
+.meta{display:flex;justify-content:space-between;color:var(--soft);font-size:.9rem;margin-bottom:6px}
+#prompt{font-size:1.3rem;min-height:2.9em;margin:4px 0 2px}
+#prompt b{color:var(--rose)}
+#detail{color:var(--soft);min-height:1.5em;font-size:.97rem;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.btn{padding:10px 14px;border:1px solid var(--line);background:var(--rung);border-radius:9px}
+.btn.main{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+</style>
+<section class="card" id="quiz">
+  <div class="modes" role="group" aria-label="Exercise">
+    <button id="mName" aria-pressed="true">Hear it, name it</button>
+    <button id="mSing" aria-pressed="false">See it, sing it</button>
+  </div>
+  <div class="meta"><span id="count">Question 1 of 10</span><span id="score"></span></div>
+  <div id="prompt">Press Begin. You will hear a tonicization, then a note.</div>
+  <div id="detail"></div>
+  <div class="row">
+    <button class="btn main" id="go">Begin</button>
+    <button class="btn" id="cad" hidden>Tonicization again</button>
+    <button class="btn" id="note" hidden>Note again</button>
+    <button class="btn" id="home" hidden>Walk it home to Do</button>
+    <button class="btn" id="yes" hidden>I had it</button>
+    <button class="btn" id="nope" hidden>I missed it</button>
+  </div>
+
+<style>
+#ladder{display:flex;flex-direction:column-reverse;gap:5px;position:relative;padding-left:16px}
+#ladder::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--brass);opacity:.6}
+.rung{display:flex;align-items:center;gap:10px;padding:9px 14px;border:1px solid var(--line);background:var(--rung);border-radius:9px;text-align:left;transition:background .15s,border-color .15s}
+.rung .syl{font-size:1.15rem;font-weight:600;min-width:3.2em}
+.rung .tag{color:var(--soft);font-size:.85rem;flex:1}
+.rung kbd{font:inherit;font-size:.8rem;color:var(--soft)}
+.rung.anchor{border-left:4px solid var(--rose)}
+.rung.half{margin-bottom:-2px}
+.rung:disabled{opacity:.38;cursor:default}
+.rung.sing{border-color:var(--rose);box-shadow:0 0 0 2px var(--rose)}
+.rung.ok{background:var(--ok);border-color:var(--ok);color:var(--card);opacity:1}
+.rung.no{background:var(--no);border-color:var(--no);color:var(--card);opacity:1}
+.rung.ok .tag,.rung.no .tag,.rung.ok kbd,.rung.no kbd{color:inherit}
+@media (max-width:480px){.rung{padding:7px 12px}.rung .tag{font-size:.78rem}}
+</style>
+  <div id="ladder" aria-label="Solfège ladder, Do at the bottom"></div>
+</section>
+
+<style>
+#results h2,#about h2{margin:0 0 6px;font-size:1.2rem}
+.big{font-size:2.2rem;color:var(--rose);margin:2px 0 10px}
+.tally{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tally span{border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:.92rem}
+#log{list-style:none;padding:0;margin:0 0 14px;font-size:.95rem}
+#log li{padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}
+#log .miss{color:var(--no)}
+</style>
+<section class="card" id="results" hidden>
+  <h2>Session finished</h2>
+  <div class="big" id="final"></div>
+  <div class="tally" id="tally"></div>
+  <ul id="log"></ul>
+  <button class="btn main" id="again">New session</button>
+</section>
+
+<style>
+#about fieldset{border:0;padding:0;margin:0 0 16px}
+#about legend{font-weight:600;padding:0;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--rung);cursor:pointer}
+.chips input{accent-color:var(--rose);margin-right:5px}
+#about p{color:var(--soft);font-size:.95rem;margin:0 0 10px}
+</style>
+<section class="card" id="about" hidden>
+  <h2>Settings</h2>
+  <fieldset><legend>Notes in the draw</legend><div class="chips" id="sNotes"></div></fieldset>
+  <fieldset><legend>Tonicization</legend><div class="chips" id="sCad"></div></fieldset>
+  <fieldset><legend>Register</legend><div class="chips" id="sReg"></div></fieldset>
+  <fieldset><legend>Questions per session</legend><div class="chips" id="sSize"></div></fieldset>
+  <h2>How it works</h2>
+  <p>Every question picks a new major key at random and plays a tonicization, the short chord pattern that tells your ear where Do is. In <em>Hear it, name it</em> a note follows and you tap its rung on the ladder. In <em>See it, sing it</em> you are given a syllable, you sing it, then you play the answer and mark yourself.</p>
+  <p>Do, Mi and Sol are the anchors (the tonic chord). Ti and Fa are the two half-step neighbours that pull hardest: Ti up to Do, Fa down to Mi. Start with the anchors and add notes here as they become easy.</p>
+  <p>Keys: 1 to 8 pick a rung, C replays the tonicization, N replays the note, Enter moves on. Only these settings are saved, in this browser. Nothing is tracked or sent anywhere.</p>
+  <button class="btn main" id="done">Done</button>
+</section>
+
+</main>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var SEMI=[0,2,4,5,7,9,11,12], SYL=["Do","Re","Mi","Fa","Sol","La","Ti","Do"];
+var TAG=["home","","anchor · third of the home chord","half step above Mi","anchor · fifth of the home chord","","half step below Do","home, an octave up"];
+var KEYS=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"], LET="CDEFGAB", NAT=[0,2,4,5,7,9,11];
+var CADS={full:{label:"I – IV – V7 – I",ch:[[-12,0,4,7],[-7,0,5,9],[-5,-1,5,7],[-12,0,4,7]]},
+          short:{label:"I – V7 – I",ch:[[-12,0,4,7],[-5,-1,5,7],[-12,0,4,7]]},
+          dim:{label:"I – vii°7 – I (diminished 7th)",ch:[[-12,0,4,7],[-13,2,5,8],[-12,0,4,7]]},
+          dimOnly:{label:"vii°7 – I (no opening tonic)",ch:[[-13,2,5,8],[-12,0,4,7]]},
+          dimV:{label:"I – vii°7/V – V7 – I",ch:[[-12,0,4,7],[-6,0,3,9],[-5,-1,5,7],[-12,0,4,7]]},
+          ct:{label:"I – common-tone °7 – I",ch:[[-12,0,4,7],[-12,3,6,9],[-12,0,4,7]]},
+          ii:{label:"I – ii6 – V7 – I",ch:[[-12,0,4,7],[-7,2,5,9],[-5,-1,5,7],[-12,0,4,7]]},
+          vi:{label:"I – vi – IV – V7 – I",ch:[[-12,0,4,7],[-3,0,4,9],[-7,0,5,9],[-5,-1,5,7],[-12,0,4,7]]},
+          c64:{label:"I – IV – I6/4 – V7 – I",ch:[[-12,0,4,7],[-7,0,5,9],[-5,0,4,7],[-5,-1,5,7],[-12,0,4,7]]},
+          plagal:{label:"I – IV – I (plagal)",ch:[[-12,0,4,7],[-7,0,5,9],[-12,0,4,7]]},
+          random:{label:"Surprise me (a different pattern each question)",pick:true},
+          scale:{label:"Scale up and down",ch:null},
+          doOnly:{label:"Do alone (hardest)",ch:[[0]]}};
+var S={mode:"name",notes:[0,2,4,7],cad:"full",reg:"mid",size:10};
+try{var sv=JSON.parse(localStorage.getItem("solfege-ear-settings"));if(sv&&Array.isArray(sv.notes)&&sv.notes.length&&CADS[sv.cad]){S.mode=sv.mode==="sing"?"sing":"name";S.notes=sv.notes.filter(function(n){return n>=0&&n<8});S.cad=sv.cad;S.reg=sv.reg==="low"?"low":"mid";S.size=+sv.size||10;if(!S.notes.length)S.notes=[0,2,4,7]}}catch(e){}
+function save(){try{localStorage.setItem("solfege-ear-settings",JSON.stringify(S))}catch(e){}}
+
+/* ---------- sound ---------- */
+var ctx=null,master=null,live=[],timers=[];
+function audio(){
+  if(!ctx){var A=window.AudioContext||window.webkitAudioContext;ctx=new A();master=ctx.createGain();master.gain.value=.5;
+    var comp=ctx.createDynamicsCompressor();master.connect(comp);comp.connect(ctx.destination)}
+  if(ctx.state==="suspended")ctx.resume();
+  return ctx;
+}
+function tone(m,t,d,v){
+  var f=440*Math.pow(2,(m-69)/12),g=ctx.createGain();
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+.015);
+  g.gain.exponentialRampToValueAtTime(v*.4,t+Math.min(.35,d*.6));g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  g.connect(master);
+  [["triangle",1,1],["sine",2,.28],["sine",3,.08]].forEach(function(p){
+    var o=ctx.createOscillator(),og=ctx.createGain();o.type=p[0];o.frequency.value=f*p[1];og.gain.value=p[2];
+    o.connect(og);og.connect(g);o.start(t);o.stop(t+d+.05);live.push(o)});
+}
+function hush(){live.forEach(function(o){try{o.stop()}catch(e){}});live=[];timers.forEach(clearTimeout);timers=[]}
+function later(fn,sec){timers.push(setTimeout(fn,sec*1000))}
+/* schedules the tonicization at t0; returns its length in seconds */
+function cadence(tonic,t0){
+  var c=CADS[Q.cad]||CADS.full,t=t0;
+  if(!c.ch){var seq=[0,2,4,5,7,9,11,12,11,9,7,5,4,2,0];
+    seq.forEach(function(s,i){var last=i===seq.length-1;tone(tonic+s,t,last?1.1:.3,.5);t+=last?1.2:.26});return t-t0}
+  c.ch.forEach(function(ch,i){var last=i===c.ch.length-1,d=last?1.5:.8;
+    ch.forEach(function(s){tone(tonic+s,t,d,ch.length>1?.3:.55)});t+=last?1.5:.75});
+  return t-t0;
+}
+
+/* ---------- questions ---------- */
+var Q=null,qn=0,right=0,log=[],state="idle"; /* idle | listen | ask | done */
+function spell(tonicPc,deg){
+  var name=KEYS[tonicPc],L=LET.indexOf(name[0]),li=(L+deg%7)%7,pc=(tonicPc+SEMI[deg])%12;
+  var diff=((pc-NAT[li]+18)%12)-6;return LET[li]+(diff===1?"♯":diff===-1?"♭":"");
+}
+function draw(){
+  var pc,deg;
+  do{pc=Math.floor(Math.random()*12)}while(Q&&pc===Q.pc);
+  do{deg=S.notes[Math.floor(Math.random()*S.notes.length)]}while(Q&&S.notes.length>2&&deg===Q.deg);
+  var base=S.reg==="low"?45:57; /* Do between A2–G♯3 or A3–G♯4 */
+  var tonic=base+((pc-base%12)+12)%12;
+  var cad=S.cad;
+  if(CADS[cad].pick){var pool=Object.keys(CADS).filter(function(k){return CADS[k].ch&&CADS[k].ch.length>1&&!(Q&&k===Q.cad)});cad=pool[Math.floor(Math.random()*pool.length)]}
+  Q={cad:cad,pc:pc,deg:deg,tonic:tonic,midi:tonic+SEMI[deg],key:KEYS[pc]+" major",letter:spell(pc,deg)};
+}
+function play(withCadence){
+  audio();hush();
+  var t0=ctx.currentTime+.08,len=0;
+  if(withCadence){len=cadence(Q.tonic,t0)+.35}
+  if(state==="listen"||state==="ask"){
+    if(S.mode==="name"){
+      if(withCadence)set("Listen for where Do is…","");
+      tone(Q.midi,t0+len,1.6,.55);
+      later(function(){if(state==="listen"||state==="ask"){state="ask";set("Which note is that?","Tap its rung on the ladder.");rungs()}},len);
+    }else{
+      if(withCadence)set("Listen for where Do is…","");
+      later(function(){if(state==="listen"||state==="ask"){state="ask";set("Now sing <b>"+label(Q.deg)+"</b>.","Hold it, then play the answer and compare.");rungs()}},Math.max(0,len-.35));
+    }
+  }else if(!withCadence){tone(Q.midi,t0,1.6,.55)}
+  else{tone(Q.midi,t0+len,1.6,.55)}
+}
+function label(d){return d===7?"high Do":SYL[d]}
+function set(p,d){$("prompt").innerHTML=p;$("detail").textContent=d}
+function show(ids){["go","cad","note","home","yes","nope"].forEach(function(i){$(i).hidden=ids.indexOf(i)<0})}
+
+function next(){
+  if(qn>=S.size){return finish()}
+  draw();qn++;state="listen";
+  $("count").textContent="Question "+qn+" of "+S.size;
+  $("score").textContent=qn>1?right+" right so far":"";
+  $("go").textContent="Next";
+  $("note").textContent=S.mode==="name"?"Note again":"Play the answer";
+  show(["cad","note"]);rungs();play(true);
+}
+function answer(d){
+  if(state!=="ask"||S.mode!=="name")return;
+  var ok=d===Q.deg;settle(ok,d);
+}
+function settle(ok,picked){
+  state="done";if(ok)right++;
+  log.push({key:Q.key,deg:Q.deg,letter:Q.letter,ok:ok,picked:picked});
+  var where=Q.key+": Do is "+KEYS[Q.pc]+", so "+label(Q.deg)+" is "+Q.letter+"."+(CADS[S.cad].pick?" Pattern: "+CADS[Q.cad].label+".":"");
+  if(S.mode==="name")set(ok?"Yes, <b>"+label(Q.deg)+"</b>.":"That was <b>"+label(Q.deg)+"</b>"+(picked!=null?", not "+label(picked):"")+".",where);
+  else set(ok?"Good. <b>"+label(Q.deg)+"</b> found.":"Not yet. Hear <b>"+label(Q.deg)+"</b> walk home, then sing it again.",where);
+  $("go").textContent=qn>=S.size?"See results":"Next";
+  $("note").textContent="Note again";
+  show(["go","cad","note","home"]);rungs(picked);
+  $("score").textContent=right+" right so far";
+}
+function reveal(){ /* sing mode: play the answer, then self-mark */
+  audio();hush();tone(Q.midi,ctx.currentTime+.05,1.8,.55);
+  set("That is <b>"+label(Q.deg)+"</b>. Did you have it?","Be strict: right pitch before the answer played.");
+  show(["cad","note","yes","nope"]);$("note").textContent="Answer again";
+}
+function walkHome(){
+  audio();hush();var d=Q.deg,path=[d],t=ctx.currentTime+.05;
+  if(d<=3){while(d>0){d--;path.push(d)}}else{while(d<7){d++;path.push(d)}}
+  path.forEach(function(p,i){var last=i===path.length-1;tone(Q.tonic+SEMI[p],t,last?1.4:.5,.55);
+    (function(p,t0){later(function(){flash(p)},t0-ctx.currentTime)})(p,t);t+=.5});
+}
+function flash(p){var r=document.querySelector('.rung[data-d="'+p+'"]');if(!r)return;
+  r.style.outline="3px solid var(--brass)";setTimeout(function(){r.style.outline=""},420)}
+
+/* ---------- ladder ---------- */
+(function build(){
+  var L=$("ladder");
+  SYL.forEach(function(s,i){
+    var b=document.createElement("button");b.className="rung"+([0,2,4,7].indexOf(i)>=0?" anchor":"");b.dataset.d=i;
+    b.innerHTML='<span class="syl">'+s+(i===7?"′":"")+'</span><span class="tag">'+TAG[i]+'</span><kbd>'+(i+1)+'</kbd>';
+    b.addEventListener("click",function(){answer(i)});L.appendChild(b)});
+})();
+function rungs(picked){
+  document.querySelectorAll(".rung").forEach(function(b){
+    var d=+b.dataset.d;b.classList.remove("ok","no","sing");
+    b.disabled=S.notes.indexOf(d)<0||!(state==="ask"&&S.mode==="name");
+    if(S.mode==="sing"&&state==="ask"&&d===Q.deg)b.classList.add("sing");
+    if(state==="done"){if(d===Q.deg)b.classList.add("ok");else if(picked===d)b.classList.add("no")}
+  });
+}
+
+/* ---------- session ---------- */
+function reset(){
+  hush();Q=null;qn=0;right=0;log=[];state="idle";
+  $("mName").setAttribute("aria-pressed",S.mode==="name");$("mSing").setAttribute("aria-pressed",S.mode==="sing");
+  $("count").textContent="Question 1 of "+S.size;$("score").textContent="";$("go").textContent="Begin";
+  set(S.mode==="name"?"Press Begin. You will hear a tonicization, then a note to name.":"Press Begin. You will hear a tonicization, then be asked to sing a note.","A new key every time.");
+  show(["go"]);rungs();view("quiz");
+}
+function finish(){
+  hush();state="idle";
+  $("final").textContent=right+" of "+log.length;
+  var by={};log.forEach(function(r){var k=r.deg;by[k]=by[k]||[0,0];by[k][1]++;if(r.ok)by[k][0]++});
+  $("tally").innerHTML=Object.keys(by).sort(function(a,b){return a-b}).map(function(k){return"<span>"+label(+k)+" "+by[k][0]+"/"+by[k][1]+"</span>"}).join("");
+  $("log").innerHTML=log.map(function(r,i){return'<li class="'+(r.ok?"":"miss")+'"><span>'+(i+1)+".</span><span>"+r.key+": "+label(r.deg)+" ("+r.letter+")"+(r.ok?"":r.picked!=null?", you chose "+label(r.picked):", missed")+"</span></li>"}).join("");
+  view("results");
+}
+function view(v){["quiz","results","about"].forEach(function(i){$(i).hidden=i!==v});$("aboutBtn").hidden=v==="about"}
+
+/* ---------- settings ---------- */
+function chips(box,type,name,items,isOn,onChange){
+  box.innerHTML="";items.forEach(function(it){
+    var l=document.createElement("label"),inp=document.createElement("input");inp.type=type;inp.name=name;inp.checked=isOn(it.v);
+    inp.addEventListener("change",function(){onChange(it.v,inp.checked,inp)});l.appendChild(inp);l.appendChild(document.createTextNode(it.t));box.appendChild(l)});
+}
+function buildSettings(){
+  chips($("sNotes"),"checkbox","n",SYL.map(function(s,i){return{v:i,t:label(i)}}),function(v){return S.notes.indexOf(v)>=0},function(v,on,inp){
+    if(on){S.notes.push(v);S.notes.sort(function(a,b){return a-b})}else if(S.notes.length>2){S.notes=S.notes.filter(function(n){return n!==v})}else{inp.checked=true}save()});
+  chips($("sCad"),"radio","c",Object.keys(CADS).map(function(k){return{v:k,t:CADS[k].label}}),function(v){return S.cad===v},function(v){S.cad=v;save()});
+  chips($("sReg"),"radio","r",[{v:"mid",t:"Higher voice (Do near middle C)"},{v:"low",t:"Lower voice (an octave down)"}],function(v){return S.reg===v},function(v){S.reg=v;save()});
+  chips($("sSize"),"radio","s",[5,10,15,20,30].map(function(n){return{v:n,t:String(n)}}),function(v){return S.size===v},function(v){S.size=v;save()});
+}
+
+/* ---------- wiring ---------- */
+$("go").addEventListener("click",function(){audio();next()});
+$("cad").addEventListener("click",function(){play(true)});
+$("note").addEventListener("click",function(){if(S.mode==="sing"&&state==="ask")reveal();else play(false)});
+$("home").addEventListener("click",walkHome);
+$("yes").addEventListener("click",function(){settle(true,null)});
+$("nope").addEventListener("click",function(){settle(false,null)});
+$("again").addEventListener("click",reset);
+$("mName").addEventListener("click",function(){S.mode="name";save();reset()});
+$("mSing").addEventListener("click",function(){S.mode="sing";save();reset()});
+$("aboutBtn").addEventListener("click",function(){hush();buildSettings();view("about")});
+$("done").addEventListener("click",reset);
+document.addEventListener("keydown",function(e){
+  if(e.metaKey||e.ctrlKey||e.altKey||!$("about").hidden)return;
+  var k=e.key.toLowerCase();
+  if($("quiz").hidden){if(k==="enter"&&!$("results").hidden){e.preventDefault();reset()}return}
+  if(k>="1"&&k<="8"){var b=document.querySelector('.rung[data-d="'+(+k-1)+'"]');if(b&&!b.disabled)answer(+k-1)}
+  else if(k==="c"&&!$("cad").hidden)$("cad").click();
+  else if(k==="n"&&!$("note").hidden)$("note").click();
+  else if(k==="h"&&!$("home").hidden)$("home").click();
+  else if(k==="y"&&!$("yes").hidden)$("yes").click();
+  else if(k==="x"&&!$("nope").hidden)$("nope").click();
+  else if(k==="enter"&&!$("go").hidden){e.preventDefault();$("go").click()}
+});
+reset();
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+</body>
+</html>
