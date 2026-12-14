@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solfège Ear Trainer</title>
-<meta name="claude:search" content="An ear-training app for movable-do solfège. It plays a tonicization (a I–IV–V7–I cadence) in a random major key, then asks you to name a note you hear or to sing a named syllable and check yourself. Answers are picked on a vertical solfège ladder from Do up to high Do. Cream paper look with rosewood accents; also called functional ear training or a tonic finder.">
+<meta name="claude:search" content="An ear-training app for movable-do solfège. It plays a tonicization (a I–IV–V7–I cadence) in a random major or minor key, then asks you to name a note you hear or to sing a named syllable and check yourself. Answers are picked on a vertical solfège ladder from Do up to high Do. Cream paper look with rosewood accents; also called functional ear training or a tonic finder.">
 <meta name="theme-color" content="#f6f0e2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1d1a17" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.json">
@@ -62,12 +62,14 @@ h1 span{color:var(--rose)}
   <div id="prompt">Press Begin. You will hear a tonicization, then a note.</div>
   <div id="detail"></div>
   <div class="row">
+    <button class="btn" id="prev" hidden>Previous</button>
     <button class="btn main" id="go">Begin</button>
     <button class="btn" id="cad" hidden>Tonicization again</button>
     <button class="btn" id="note" hidden>Note again</button>
     <button class="btn" id="home" hidden>Walk it home to Do</button>
     <button class="btn" id="yes" hidden>I had it</button>
     <button class="btn" id="nope" hidden>I missed it</button>
+    <button class="btn" id="back" hidden>Back to results</button>
   </div>
 
 <style>
@@ -97,13 +99,16 @@ h1 span{color:var(--rose)}
 #log{list-style:none;padding:0;margin:0 0 14px;font-size:.95rem}
 #log li{padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}
 #log .miss{color:var(--no)}
+#log li span:nth-child(2){flex:1}
+#log .link{padding:0}
 </style>
 <section class="card" id="results" hidden>
   <h2>Session finished</h2>
   <div class="big" id="final"></div>
   <div class="tally" id="tally"></div>
   <ul id="log"></ul>
-  <button class="btn main" id="again">New session</button>
+  <div class="row"><button class="btn main" id="review">Review the questions</button>
+  <button class="btn" id="again">New session</button></div>
 </section>
 
 <style>
@@ -112,55 +117,114 @@ h1 span{color:var(--rose)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--rung);cursor:pointer}
 .chips input{accent-color:var(--rose);margin-right:5px}
+.chips input[type=range]{width:150px;margin:0 8px;vertical-align:middle}
+.chips input[type=number]{width:4.4em;font:inherit;margin:0 0 0 8px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 #about p{color:var(--soft);font-size:.95rem;margin:0 0 10px}
 </style>
 <section class="card" id="about" hidden>
   <h2>Settings</h2>
-  <fieldset><legend>Notes in the draw</legend><div class="chips" id="sNotes"></div></fieldset>
+  <fieldset><legend>Key</legend><div class="chips" id="sKeys"></div></fieldset>
+  <fieldset id="fMinor"><legend>Minor syllables</legend><div class="chips" id="sMinor"></div></fieldset>
+  <fieldset><legend>Notes in the draw (scale steps)</legend><div class="chips" id="sNotes"></div></fieldset>
   <fieldset><legend>Tonicization</legend><div class="chips" id="sCad"></div></fieldset>
+  <fieldset><legend>Sound</legend><div class="chips" id="sSound"></div></fieldset>
+  <fieldset><legend>Volume</legend><div class="chips"><label>Quiet <input type="range" id="iVol" min="1" max="10" step="1"> Loud &nbsp;(<span id="volNum"></span>)</label></div></fieldset>
   <fieldset><legend>Register</legend><div class="chips" id="sReg"></div></fieldset>
+  <fieldset><legend>After each answer</legend><div class="chips" id="sAuto"></div></fieldset>
+  <fieldset id="fPace"><legend>Seconds to wait</legend><div class="chips"><label>Before the next question <input type="number" id="iWait" min="1" max="120" step="1" inputmode="numeric"></label><label>Before the answer plays (See it, sing it) <input type="number" id="iSing" min="1" max="120" step="1" inputmode="numeric"></label></div></fieldset>
   <fieldset><legend>Questions per session</legend><div class="chips" id="sSize"></div></fieldset>
   <h2>How it works</h2>
-  <p>Every question picks a new major key at random and plays a tonicization, the short chord pattern that tells your ear where Do is. In <em>Hear it, name it</em> a note follows and you tap its rung on the ladder. In <em>See it, sing it</em> you are given a syllable, you sing it, then you play the answer and mark yourself.</p>
+  <p>Every question picks a new key at random (major, minor or a mix, your choice above) and plays a tonicization, the short chord pattern that tells your ear where Do is. In <em>Hear it, name it</em> a note follows and you tap its rung on the ladder. In <em>See it, sing it</em> you are given a syllable, you sing it, then you play the answer and mark yourself.</p>
   <p>Do, Mi and Sol are the anchors (the tonic chord). Ti and Fa are the two half-step neighbours that pull hardest: Ti up to Do, Fa down to Mi. Start with the anchors and add notes here as they become easy.</p>
-  <p>Keys: 1 to 8 pick a rung, C replays the tonicization, N replays the note, Enter moves on. Only these settings are saved, in this browser. Nothing is tracked or sent anywhere.</p>
+  <p>In minor keys the ladder shows the natural minor scale. The dominant chords in the tonicization still use the raised seventh (Ti in Do-based minor), as real music does, so expect to hear both sevenths. The patterns are listed with major-key Roman numerals; in a minor key the same pattern is played in minor.</p>
+  <p>Keys: 1 to 8 pick a rung, C replays the tonicization, N replays the note, Enter moves on. By default the next question starts by itself; you set how many seconds it waits, from 1 to 120. Replaying anything holds the question until you press Next. At the end, Review the questions steps back through the session so you can hear each one again. Only these settings are saved, in this browser. Nothing is tracked or sent anywhere.</p>
+  <p>Piano notes are recordings from the Fluid R3 GM soundfont (Creative Commons Attribution 3.0), prepared by the midi-js-soundfonts project.</p>
   <button class="btn main" id="done">Done</button>
 </section>
 
 </main>
+<script src="piano.js"></script>
 <script>
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id)};
-var SEMI=[0,2,4,5,7,9,11,12], SYL=["Do","Re","Mi","Fa","Sol","La","Ti","Do"];
-var TAG=["home","","anchor · third of the home chord","half step above Mi","anchor · fifth of the home chord","","half step below Do","home, an octave up"];
-var KEYS=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"], LET="CDEFGAB", NAT=[0,2,4,5,7,9,11];
-var CADS={full:{label:"I – IV – V7 – I",ch:[[-12,0,4,7],[-7,0,5,9],[-5,-1,5,7],[-12,0,4,7]]},
-          short:{label:"I – V7 – I",ch:[[-12,0,4,7],[-5,-1,5,7],[-12,0,4,7]]},
-          dim:{label:"I – vii°7 – I (diminished 7th)",ch:[[-12,0,4,7],[-13,2,5,8],[-12,0,4,7]]},
-          dimOnly:{label:"vii°7 – I (no opening tonic)",ch:[[-13,2,5,8],[-12,0,4,7]]},
-          dimV:{label:"I – vii°7/V – V7 – I",ch:[[-12,0,4,7],[-6,0,3,9],[-5,-1,5,7],[-12,0,4,7]]},
-          ct:{label:"I – common-tone °7 – I",ch:[[-12,0,4,7],[-12,3,6,9],[-12,0,4,7]]},
-          ii:{label:"I – ii6 – V7 – I",ch:[[-12,0,4,7],[-7,2,5,9],[-5,-1,5,7],[-12,0,4,7]]},
-          vi:{label:"I – vi – IV – V7 – I",ch:[[-12,0,4,7],[-3,0,4,9],[-7,0,5,9],[-5,-1,5,7],[-12,0,4,7]]},
-          c64:{label:"I – IV – I6/4 – V7 – I",ch:[[-12,0,4,7],[-7,0,5,9],[-5,0,4,7],[-5,-1,5,7],[-12,0,4,7]]},
-          plagal:{label:"I – IV – I (plagal)",ch:[[-12,0,4,7],[-7,0,5,9],[-12,0,4,7]]},
+var MAJ=[0,2,4,5,7,9,11,12], MIN=[0,2,3,5,7,8,10,12];
+var SYLS={maj:["Do","Re","Mi","Fa","Sol","La","Ti","Do"],mdo:["Do","Re","Me","Fa","Sol","Le","Te","Do"],mla:["La","Ti","Do","Re","Mi","Fa","Sol","La"]};
+var KEYS=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"], MINKEYS=["C","C♯","D","E♭","E","F","F♯","G","G♯","A","B♭","B"], LET="CDEFGAB", NAT=[0,2,4,5,7,9,11];
+/* Chords are semitone offsets from the home note, bass first, written for major.
+   In minor, Mi and La are lowered automatically; {fix:[...]} chords are played as written in both. */
+var I=[-12,0,4,7],V7=[-5,-1,5,7],V=[-5,-1,2,7],IV=[-7,0,5,9],I64=[-5,0,4,7];
+var CADS={full:{label:"I – IV – V7 – I",min:"i – iv – V7 – i",ch:[I,IV,V7,I]},
+          short:{label:"I – V7 – I",min:"i – V7 – i",ch:[I,V7,I]},
+          plagal:{label:"I – IV – I (plagal)",min:"i – iv – i (plagal)",ch:[I,IV,I]},
+          ii:{label:"I – ii6 – V7 – I",min:"i – ii°6 – V7 – i",ch:[I,[-7,2,5,9],V7,I]},
+          vi:{label:"I – vi – IV – V7 – I",min:"i – VI – iv – V7 – i",ch:[I,[-3,0,4,9],IV,V7,I]},
+          c64:{label:"I – IV – I6/4 – V7 – I",min:"i – iv – i6/4 – V7 – i",ch:[I,IV,I64,V7,I]},
+          dim:{label:"I – vii°7 – I (diminished 7th)",min:"i – vii°7 – i (diminished 7th)",ch:[I,[-13,2,5,8],I]},
+          dimOnly:{label:"vii°7 – I (no opening tonic)",min:"vii°7 – i (no opening tonic)",ch:[[-13,2,5,8],I]},
+          dimV:{label:"I – vii°7/V – V7 – I",min:"i – vii°7/V – V7 – i",ch:[I,{fix:[-6,0,3,9]},V7,I]},
+          ct:{label:"I – common-tone °7 – I",min:"i – common-tone °7 – i",ch:[I,{fix:[-12,3,6,9]},I]},
+          n6:{label:"I – N6 – V7 – I (Neapolitan sixth)",min:"i – N6 – V7 – i (Neapolitan sixth)",ch:[I,[-7,1,5,8],V7,I]},
+          it6:{label:"I – It+6 – V – I (Italian sixth)",min:"i – It+6 – V – i (Italian sixth)",ch:[I,[-4,0,6,12],[-5,2,7,11],I]},
+          fr6:{label:"I – Fr+6 – V – I (French sixth)",min:"i – Fr+6 – V – i (French sixth)",ch:[I,[-4,0,2,6],V,I]},
+          ger6:{label:"I – Ger+6 – I6/4 – V7 – I (German sixth)",min:"i – Ger+6 – i6/4 – V7 – i (German sixth)",ch:[I,[-4,0,3,6],I64,V7,I]},
           random:{label:"Surprise me (a different pattern each question)",pick:true},
           scale:{label:"Scale up and down",ch:null},
-          doOnly:{label:"Do alone (hardest)",ch:[[0]]}};
-var S={mode:"name",notes:[0,2,4,7],cad:"full",reg:"mid",size:10};
-try{var sv=JSON.parse(localStorage.getItem("solfege-ear-settings"));if(sv&&Array.isArray(sv.notes)&&sv.notes.length&&CADS[sv.cad]){S.mode=sv.mode==="sing"?"sing":"name";S.notes=sv.notes.filter(function(n){return n>=0&&n<8});S.cad=sv.cad;S.reg=sv.reg==="low"?"low":"mid";S.size=+sv.size||10;if(!S.notes.length)S.notes=[0,2,4,7]}}catch(e){}
+          doOnly:{label:"Home note alone (hardest)",ch:[[0]]}};
+function secs(v,d){v=Math.round(+v);return v>=1&&v<=120?v:d}
+var S={mode:"name",notes:[0,2,4,7],cad:"full",reg:"mid",size:10,auto:true,wait:5,sing:5,sound:"piano",vol:6,keys:"major",minor:"do"};
+try{var sv=JSON.parse(localStorage.getItem("solfege-ear-settings"));if(sv&&Array.isArray(sv.notes)&&sv.notes.length&&CADS[sv.cad]){S.mode=sv.mode==="sing"?"sing":"name";S.notes=sv.notes.filter(function(n){return n>=0&&n<8});S.cad=sv.cad;S.reg=sv.reg==="low"?"low":"mid";S.size=+sv.size||10;S.auto=sv.auto!==false;S.wait=secs(sv.wait,5);S.sing=secs(sv.sing,5);if(sv.sound==="synth")S.sound="synth";if(sv.vol>=1&&sv.vol<=10)S.vol=Math.round(sv.vol);if(sv.keys==="minor"||sv.keys==="mix")S.keys=sv.keys;if(sv.minor==="la")S.minor="la";if(!S.notes.length)S.notes=[0,2,4,7]}}catch(e){}
 function save(){try{localStorage.setItem("solfege-ear-settings",JSON.stringify(S))}catch(e){}}
+
+/* ---------- mode helpers ---------- */
+function idleQ(){return{minor:S.keys==="minor",sys:S.minor}}
+function sem(q){return q&&q.minor?MIN:MAJ}
+function syls(q){return!(q&&q.minor)?SYLS.maj:q.sys==="la"?SYLS.mla:SYLS.mdo}
+function label(d,q){var s=syls(q||Q)[d];return d===7?"high "+s:s}
+function home(q){return syls(q||Q)[0]}
+function tags(q){var s=syls(q),m=!!(q&&q.minor);
+  return["home","",m?"anchor · minor third of the home chord":"anchor · third of the home chord",m?"":"half step above "+s[2],"anchor · fifth of the home chord",m?"half step above "+s[4]:"",m?"whole step below "+s[0]:"half step below "+s[0],"home, an octave up"]}
+function cadLabel(q){var c=CADS[q.cad];return q.minor&&c.min?c.min:c.label}
+function chordNotes(ch,minor){
+  if(!Array.isArray(ch))return ch.fix;
+  return minor?ch.map(function(s){var pc=((s%12)+12)%12;return pc===4||pc===9?s-1:s}):ch;
+}
 
 /* ---------- sound ---------- */
 var ctx=null,master=null,live=[],timers=[];
 function audio(){
-  if(!ctx){var A=window.AudioContext||window.webkitAudioContext;ctx=new A();master=ctx.createGain();master.gain.value=.5;
-    var comp=ctx.createDynamicsCompressor();master.connect(comp);comp.connect(ctx.destination)}
+  if(!ctx)audioPre();
   if(ctx.state==="suspended")ctx.resume();
   return ctx;
 }
+/* built at page load (suspended) so the piano decodes before the first click; a limiter lets the volume be pushed without crackle */
+function audioPre(){var A=window.AudioContext||window.webkitAudioContext;ctx=new A();master=ctx.createGain();setVol();
+  var comp=ctx.createDynamicsCompressor();comp.threshold.value=-10;comp.knee.value=10;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.25;
+  master.connect(comp);comp.connect(ctx.destination);loadPiano()}
+function setVol(){if(master)master.gain.value=.15*S.vol} /* 1..10 -> 0.15..1.5; default 6 = 0.9 */
+/* piano: one recorded note every three semitones (piano.js), re-pitched for the notes between */
+var bufs={},norm={},pianoReady=false,pianoWait=null,pianoLoading=false;
+function loadPiano(){
+  if(pianoLoading||!window.PIANO)return;pianoLoading=true;
+  var keys=Object.keys(window.PIANO),left=keys.length;
+  function one(){if(--left===0){pianoReady=Object.keys(bufs).length===keys.length;if(pianoWait){var f=pianoWait;pianoWait=null;f()}}}
+  keys.forEach(function(k){
+    try{var bin=atob(window.PIANO[k]),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      ctx.decodeAudioData(u.buffer,function(b){var ch=b.getChannelData(0),pk=0;for(var j=0;j<ch.length;j+=4){var a=ch[j]<0?-ch[j]:ch[j];if(a>pk)pk=a}
+        bufs[k]=b;norm[k]=pk>0?1/pk:1;one()},one)}catch(e){one()}});
+}
+function whenSoundReady(fn){ /* waits for the piano on the first Begin, but never for long */
+  if(S.sound!=="piano"||pianoReady||!window.PIANO)return fn();
+  var done=false,go=function(){if(!done){done=true;pianoWait=null;fn()}};pianoWait=go;setTimeout(go,4000);
+}
+function pianoTone(m,t,d,v){
+  var k=Math.max(33,Math.min(84,33+3*Math.round((m-33)/3))),src=ctx.createBufferSource(),g=ctx.createGain(),lvl=v*1.8*norm[k];
+  src.buffer=bufs[k];src.playbackRate.value=Math.pow(2,(m-k)/12);
+  g.gain.setValueAtTime(lvl,t);g.gain.setValueAtTime(lvl,t+d);g.gain.linearRampToValueAtTime(0,t+d+.12);
+  src.connect(g);g.connect(master);src.start(t);src.stop(t+d+.15);live.push(src);
+}
 function tone(m,t,d,v){
+  if(S.sound==="piano"&&pianoReady)return pianoTone(m,t,d,v);
   var f=440*Math.pow(2,(m-69)/12),g=ctx.createGain();
   g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+.015);
   g.gain.exponentialRampToValueAtTime(v*.4,t+Math.min(.35,d*.6));g.gain.exponentialRampToValueAtTime(.0001,t+d);
@@ -171,60 +235,64 @@ function tone(m,t,d,v){
 }
 function hush(){live.forEach(function(o){try{o.stop()}catch(e){}});live=[];timers.forEach(clearTimeout);timers=[]}
 function later(fn,sec){timers.push(setTimeout(fn,sec*1000))}
+var autoT=null; /* moves on by itself; any replay button cancels it */
+function auto(sec,fn){clearTimeout(autoT);autoT=null;if(S.auto)autoT=setTimeout(function(){autoT=null;fn()},sec*1000)}
+function stopAuto(){clearTimeout(autoT);autoT=null}
 /* schedules the tonicization at t0; returns its length in seconds */
 function cadence(tonic,t0){
   var c=CADS[Q.cad]||CADS.full,t=t0;
-  if(!c.ch){var seq=[0,2,4,5,7,9,11,12,11,9,7,5,4,2,0];
-    seq.forEach(function(s,i){var last=i===seq.length-1;tone(tonic+s,t,last?1.1:.3,.5);t+=last?1.2:.26});return t-t0}
-  c.ch.forEach(function(ch,i){var last=i===c.ch.length-1,d=last?1.5:.8;
-    ch.forEach(function(s){tone(tonic+s,t,d,ch.length>1?.3:.55)});t+=last?1.5:.75});
+  if(!c.ch){var sc=sem(Q),seq=[0,1,2,3,4,5,6,7,6,5,4,3,2,1,0];
+    seq.forEach(function(d,i){var last=i===seq.length-1;tone(tonic+sc[d],t,last?1.1:.24,.5);t+=last?1.3:.34});return t-t0}
+  c.ch.forEach(function(ch,i){var last=i===c.ch.length-1,d=last?1.5:.72,ns=chordNotes(ch,Q.minor);
+    ns.forEach(function(s){tone(tonic+s,t,d,ns.length>1?.3:.55)});t+=last?1.7:1.0}); /* each chord stops, then a short silence, before the next */
   return t-t0;
 }
 
 /* ---------- questions ---------- */
-var Q=null,qn=0,right=0,log=[],state="idle"; /* idle | listen | ask | done */
-function spell(tonicPc,deg){
-  var name=KEYS[tonicPc],L=LET.indexOf(name[0]),li=(L+deg%7)%7,pc=(tonicPc+SEMI[deg])%12;
+var Q=null,qn=0,right=0,log=[],state="idle"; /* idle | listen | ask | done | review */
+function spell(name,tonicPc,deg,minor){
+  var L=LET.indexOf(name[0]),li=(L+deg%7)%7,pc=(tonicPc+(minor?MIN:MAJ)[deg])%12;
   var diff=((pc-NAT[li]+18)%12)-6;return LET[li]+(diff===1?"♯":diff===-1?"♭":"");
 }
 function draw(){
   var pc,deg;
   do{pc=Math.floor(Math.random()*12)}while(Q&&pc===Q.pc);
   do{deg=S.notes[Math.floor(Math.random()*S.notes.length)]}while(Q&&S.notes.length>2&&deg===Q.deg);
-  var base=S.reg==="low"?45:57; /* Do between A2–G♯3 or A3–G♯4 */
+  var base=S.reg==="low"?45:57; /* home note between A2–G♯3 or A3–G♯4 */
   var tonic=base+((pc-base%12)+12)%12;
   var cad=S.cad;
   if(CADS[cad].pick){var pool=Object.keys(CADS).filter(function(k){return CADS[k].ch&&CADS[k].ch.length>1&&!(Q&&k===Q.cad)});cad=pool[Math.floor(Math.random()*pool.length)]}
-  Q={cad:cad,pc:pc,deg:deg,tonic:tonic,midi:tonic+SEMI[deg],key:KEYS[pc]+" major",letter:spell(pc,deg)};
+  var minor=S.keys==="minor"||(S.keys==="mix"&&Math.random()<.5),name=(minor?MINKEYS:KEYS)[pc];
+  Q={cad:cad,pc:pc,deg:deg,minor:minor,sys:S.minor,tonic:tonic,midi:tonic+(minor?MIN:MAJ)[deg],name:name,key:name+(minor?" minor":" major"),letter:spell(name,pc,deg,minor)};
 }
+function where(q){return q.key+": "+home(q)+" is "+q.name+", so "+label(q.deg,q)+" is "+q.letter+"."}
 function play(withCadence){
-  audio();hush();
+  audio();hush();stopAuto();
   var t0=ctx.currentTime+.08,len=0;
   if(withCadence){len=cadence(Q.tonic,t0)+.35}
   if(state==="listen"||state==="ask"){
+    if(withCadence)set("Listen for where "+home()+" is…","");
     if(S.mode==="name"){
-      if(withCadence)set("Listen for where Do is…","");
       tone(Q.midi,t0+len,1.6,.55);
       later(function(){if(state==="listen"||state==="ask"){state="ask";set("Which note is that?","Tap its rung on the ladder.");rungs()}},len);
     }else{
-      if(withCadence)set("Listen for where Do is…","");
-      later(function(){if(state==="listen"||state==="ask"){state="ask";set("Now sing <b>"+label(Q.deg)+"</b>.","Hold it, then play the answer and compare.");rungs()}},Math.max(0,len-.35));
+      later(function(){if(state==="listen"||state==="ask"){state="ask";set("Now sing <b>"+label(Q.deg)+"</b>.",S.auto?"Hold it. The answer plays in "+S.sing+" seconds.":"Hold it, then play the answer and compare.");rungs();auto(S.sing,reveal)}},Math.max(0,len-.35));
     }
   }else if(!withCadence){tone(Q.midi,t0,1.6,.55)}
   else{tone(Q.midi,t0+len,1.6,.55)}
 }
-function label(d){return d===7?"high Do":SYL[d]}
 function set(p,d){$("prompt").innerHTML=p;$("detail").textContent=d}
-function show(ids){["go","cad","note","home","yes","nope"].forEach(function(i){$(i).hidden=ids.indexOf(i)<0})}
+function show(ids){["prev","go","cad","note","home","yes","nope","back"].forEach(function(i){$(i).hidden=ids.indexOf(i)<0})}
 
 function next(){
+  stopAuto();
   if(qn>=S.size){return finish()}
   draw();qn++;state="listen";
   $("count").textContent="Question "+qn+" of "+S.size;
   $("score").textContent=qn>1?right+" right so far":"";
   $("go").textContent="Next";
   $("note").textContent=S.mode==="name"?"Note again":"Play the answer";
-  show(["cad","note"]);rungs();play(true);
+  show(["cad","note"]);paint(Q);rungs();play(true);
 }
 function answer(d){
   if(state!=="ask"||S.mode!=="name")return;
@@ -232,25 +300,30 @@ function answer(d){
 }
 function settle(ok,picked){
   state="done";if(ok)right++;
-  log.push({key:Q.key,deg:Q.deg,letter:Q.letter,ok:ok,picked:picked});
-  var where=Q.key+": Do is "+KEYS[Q.pc]+", so "+label(Q.deg)+" is "+Q.letter+"."+(CADS[S.cad].pick?" Pattern: "+CADS[Q.cad].label+".":"");
-  if(S.mode==="name")set(ok?"Yes, <b>"+label(Q.deg)+"</b>.":"That was <b>"+label(Q.deg)+"</b>"+(picked!=null?", not "+label(picked):"")+".",where);
-  else set(ok?"Good. <b>"+label(Q.deg)+"</b> found.":"Not yet. Hear <b>"+label(Q.deg)+"</b> walk home, then sing it again.",where);
+  log.push({q:Q,ok:ok,picked:picked});
+  var w=where(Q)+(CADS[S.cad].pick?" Pattern: "+cadLabel(Q)+".":"");
+  if(S.mode==="name")set(ok?"Yes, <b>"+label(Q.deg)+"</b>.":"That was <b>"+label(Q.deg)+"</b>"+(picked!=null?", not "+label(picked):"")+".",w);
+  else set(ok?"Good. <b>"+label(Q.deg)+"</b> found.":"Not yet. Hear <b>"+label(Q.deg)+"</b> walk home, then sing it again.",w);
   $("go").textContent=qn>=S.size?"See results":"Next";
-  $("note").textContent="Note again";
+  $("note").textContent="Note again";$("home").textContent="Walk it home to "+home();
   show(["go","cad","note","home"]);rungs(picked);
   $("score").textContent=right+" right so far";
+  auto(S.wait,next);
 }
 function reveal(){ /* sing mode: play the answer, then self-mark */
   audio();hush();tone(Q.midi,ctx.currentTime+.05,1.8,.55);
   set("That is <b>"+label(Q.deg)+"</b>. Did you have it?","Be strict: right pitch before the answer played.");
   show(["cad","note","yes","nope"]);$("note").textContent="Answer again";
+  auto(Math.max(S.wait,5),skip); /* never less than 5 s to mark yourself */
+}
+function skip(){ /* sing mode, no mark given in time: log it unmarked and move on */
+  log.push({q:Q,ok:null,picked:null});next();
 }
 function walkHome(){
-  audio();hush();var d=Q.deg,path=[d],t=ctx.currentTime+.05;
+  audio();hush();stopAuto();var d=Q.deg,path=[d],t=ctx.currentTime+.05,sc=sem(Q);
   if(d<=3){while(d>0){d--;path.push(d)}}else{while(d<7){d++;path.push(d)}}
-  path.forEach(function(p,i){var last=i===path.length-1;tone(Q.tonic+SEMI[p],t,last?1.4:.5,.55);
-    (function(p,t0){later(function(){flash(p)},t0-ctx.currentTime)})(p,t);t+=.5});
+  path.forEach(function(p,i){var last=i===path.length-1;tone(Q.tonic+sc[p],t,last?1.4:.42,.55);
+    (function(p,t0){later(function(){flash(p)},t0-ctx.currentTime)})(p,t);t+=.58});
 }
 function flash(p){var r=document.querySelector('.rung[data-d="'+p+'"]');if(!r)return;
   r.style.outline="3px solid var(--brass)";setTimeout(function(){r.style.outline=""},420)}
@@ -258,35 +331,57 @@ function flash(p){var r=document.querySelector('.rung[data-d="'+p+'"]');if(!r)re
 /* ---------- ladder ---------- */
 (function build(){
   var L=$("ladder");
-  SYL.forEach(function(s,i){
+  for(var n=0;n<8;n++)(function(i){
     var b=document.createElement("button");b.className="rung"+([0,2,4,7].indexOf(i)>=0?" anchor":"");b.dataset.d=i;
-    b.innerHTML='<span class="syl">'+s+(i===7?"′":"")+'</span><span class="tag">'+TAG[i]+'</span><kbd>'+(i+1)+'</kbd>';
-    b.addEventListener("click",function(){answer(i)});L.appendChild(b)});
+    b.innerHTML='<span class="syl"></span><span class="tag"></span><kbd>'+(i+1)+'</kbd>';
+    b.addEventListener("click",function(){answer(i)});L.appendChild(b)})(n);
 })();
+function paint(q){ /* syllables and hints for this question's mode */
+  var s=syls(q),tg=tags(q);
+  document.querySelectorAll(".rung").forEach(function(b){var d=+b.dataset.d;
+    b.querySelector(".syl").textContent=s[d]+(d===7?"′":"");b.querySelector(".tag").textContent=tg[d]});
+}
 function rungs(picked){
   document.querySelectorAll(".rung").forEach(function(b){
     var d=+b.dataset.d;b.classList.remove("ok","no","sing");
     b.disabled=S.notes.indexOf(d)<0||!(state==="ask"&&S.mode==="name");
     if(S.mode==="sing"&&state==="ask"&&d===Q.deg)b.classList.add("sing");
-    if(state==="done"){if(d===Q.deg)b.classList.add("ok");else if(picked===d)b.classList.add("no")}
+    if(state==="done"||state==="review"){if(d===Q.deg)b.classList.add("ok");else if(picked===d)b.classList.add("no")}
   });
 }
 
 /* ---------- session ---------- */
 function reset(){
-  hush();Q=null;qn=0;right=0;log=[];state="idle";
+  hush();stopAuto();Q=null;qn=0;right=0;log=[];state="idle";
+  document.querySelector(".modes").hidden=false;
   $("mName").setAttribute("aria-pressed",S.mode==="name");$("mSing").setAttribute("aria-pressed",S.mode==="sing");
   $("count").textContent="Question 1 of "+S.size;$("score").textContent="";$("go").textContent="Begin";
-  set(S.mode==="name"?"Press Begin. You will hear a tonicization, then a note to name.":"Press Begin. You will hear a tonicization, then be asked to sing a note.","A new key every time.");
-  show(["go"]);rungs();view("quiz");
+  set(S.mode==="name"?"Press Begin. You will hear a tonicization, then a note to name.":"Press Begin. You will hear a tonicization, then be asked to sing a note.",
+    "A new "+(S.keys==="mix"?"major or minor":S.keys)+" key every time.");
+  show(["go"]);paint(idleQ());rungs();view("quiz");
 }
 function finish(){
   hush();state="idle";
-  $("final").textContent=right+" of "+log.length;
-  var by={};log.forEach(function(r){var k=r.deg;by[k]=by[k]||[0,0];by[k][1]++;if(r.ok)by[k][0]++});
-  $("tally").innerHTML=Object.keys(by).sort(function(a,b){return a-b}).map(function(k){return"<span>"+label(+k)+" "+by[k][0]+"/"+by[k][1]+"</span>"}).join("");
-  $("log").innerHTML=log.map(function(r,i){return'<li class="'+(r.ok?"":"miss")+'"><span>'+(i+1)+".</span><span>"+r.key+": "+label(r.deg)+" ("+r.letter+")"+(r.ok?"":r.picked!=null?", you chose "+label(r.picked):", missed")+"</span></li>"}).join("");
+  var marked=log.filter(function(r){return r.ok!==null}).length;
+  $("final").textContent=right+" of "+marked+(marked<log.length?" marked":"");
+  var by={},order=[];log.forEach(function(r){if(r.ok===null)return;var k=label(r.q.deg,r.q);if(!by[k]){by[k]=[0,0,r.q.deg];order.push(k)}by[k][1]++;if(r.ok)by[k][0]++});
+  order.sort(function(a,b){return by[a][2]-by[b][2]});
+  $("tally").innerHTML=order.map(function(k){return"<span>"+k+" "+by[k][0]+"/"+by[k][1]+"</span>"}).join("");
+  $("log").innerHTML=log.map(function(r,i){var q=r.q;return'<li class="'+(r.ok===false?"miss":"")+'"><span>'+(i+1)+".</span><span>"+q.key+": "+label(q.deg,q)+" ("+q.letter+")"+(r.ok?"":r.ok===null?", not marked":r.picked!=null?", you chose "+label(r.picked,q):", missed")+'</span><button class="link" data-i="'+i+'">hear it</button></li>'}).join("");
   view("results");
+}
+var ri=0;
+function review(i){ /* step back through a finished session; nothing here changes the score */
+  stopAuto();hush();ri=i;var r=log[i];Q=r.q;state="review";
+  document.querySelector(".modes").hidden=true;
+  $("count").textContent="Review "+(i+1)+" of "+log.length;
+  $("score").textContent=r.ok===true?"right":r.ok===false?"missed":"not marked";
+  var how=r.ok===true?"You had it.":r.ok===null?"Not marked.":r.picked!=null?"You chose "+label(r.picked)+".":"You missed it.";
+  set("The note was <b>"+label(Q.deg)+"</b>. "+how,where(Q)+" Pattern: "+cadLabel(Q)+".");
+  $("go").textContent="Next";$("note").textContent="Note again";$("home").textContent="Walk it home to "+home();
+  show(["prev","go","cad","note","home","back"]);
+  $("prev").disabled=i===0;$("go").hidden=i>=log.length-1;
+  view("quiz");paint(Q);rungs(r.picked);
 }
 function view(v){["quiz","results","about"].forEach(function(i){$(i).hidden=i!==v});$("aboutBtn").hidden=v==="about"}
 
@@ -296,16 +391,34 @@ function chips(box,type,name,items,isOn,onChange){
     var l=document.createElement("label"),inp=document.createElement("input");inp.type=type;inp.name=name;inp.checked=isOn(it.v);
     inp.addEventListener("change",function(){onChange(it.v,inp.checked,inp)});l.appendChild(inp);l.appendChild(document.createTextNode(it.t));box.appendChild(l)});
 }
+function noteName(i){ /* names a scale step in whichever modes are switched on */
+  var names=[];if(S.keys!=="minor")names.push(SYLS.maj[i]);
+  if(S.keys!=="major"){var m=(S.minor==="la"?SYLS.mla:SYLS.mdo)[i];if(names.indexOf(m)<0)names.push(m)}
+  return(i+1)+" · "+(i===7?"high ":"")+names.join(" / ");
+}
 function buildSettings(){
-  chips($("sNotes"),"checkbox","n",SYL.map(function(s,i){return{v:i,t:label(i)}}),function(v){return S.notes.indexOf(v)>=0},function(v,on,inp){
+  chips($("sKeys"),"radio","k",[{v:"major",t:"Major"},{v:"minor",t:"Minor"},{v:"mix",t:"Mix of both"}],function(v){return S.keys===v},function(v){S.keys=v;save();buildSettings()});
+  chips($("sMinor"),"radio","m",[{v:"do",t:"Do-based (Do Re Me Fa Sol Le Te)"},{v:"la",t:"La-based (La Ti Do Re Mi Fa Sol)"}],function(v){return S.minor===v},function(v){S.minor=v;save();buildSettings()});
+  $("fMinor").hidden=S.keys==="major";
+  chips($("sNotes"),"checkbox","n",[0,1,2,3,4,5,6,7].map(function(i){return{v:i,t:noteName(i)}}),function(v){return S.notes.indexOf(v)>=0},function(v,on,inp){
     if(on){S.notes.push(v);S.notes.sort(function(a,b){return a-b})}else if(S.notes.length>2){S.notes=S.notes.filter(function(n){return n!==v})}else{inp.checked=true}save()});
   chips($("sCad"),"radio","c",Object.keys(CADS).map(function(k){return{v:k,t:CADS[k].label}}),function(v){return S.cad===v},function(v){S.cad=v;save()});
-  chips($("sReg"),"radio","r",[{v:"mid",t:"Higher voice (Do near middle C)"},{v:"low",t:"Lower voice (an octave down)"}],function(v){return S.reg===v},function(v){S.reg=v;save()});
+  chips($("sReg"),"radio","r",[{v:"mid",t:"Higher voice (home note near middle C)"},{v:"low",t:"Lower voice (an octave down)"}],function(v){return S.reg===v},function(v){S.reg=v;save()});
+  chips($("sAuto"),"radio","a",[{v:true,t:"Move on by itself"},{v:false,t:"Wait for me to press Next"}],function(v){return S.auto===v},function(v){S.auto=v;save();buildSettings()});
+  $("iWait").value=S.wait;$("iSing").value=S.sing;$("iVol").value=S.vol;$("volNum").textContent=S.vol;
+  chips($("sSound"),"radio","snd",[{v:"piano",t:"Piano"},{v:"synth",t:"Synthesizer"}],function(v){return S.sound===v},function(v){S.sound=v;save();audio();hush();tone(60,ctx.currentTime+.05,1.2,.55)});
+  $("fPace").hidden=!S.auto;
   chips($("sSize"),"radio","s",[5,10,15,20,30].map(function(n){return{v:n,t:String(n)}}),function(v){return S.size===v},function(v){S.size=v;save()});
 }
 
 /* ---------- wiring ---------- */
-$("go").addEventListener("click",function(){audio();next()});
+$("go").addEventListener("click",function(){audio();if(state==="review")review(Math.min(ri+1,log.length-1));
+  else if(state==="idle"&&S.sound==="piano"&&!pianoReady&&window.PIANO){set("Loading the piano…","");$("go").disabled=true;whenSoundReady(function(){$("go").disabled=false;if(state==="idle")next()})}
+  else next()});
+$("prev").addEventListener("click",function(){if(state==="review"&&ri>0)review(ri-1)});
+$("back").addEventListener("click",finish);
+$("review").addEventListener("click",function(){if(log.length)review(0)});
+$("log").addEventListener("click",function(e){var b=e.target.closest("button[data-i]");if(b){review(+b.dataset.i);play(true)}});
 $("cad").addEventListener("click",function(){play(true)});
 $("note").addEventListener("click",function(){if(S.mode==="sing"&&state==="ask")reveal();else play(false)});
 $("home").addEventListener("click",walkHome);
@@ -314,8 +427,13 @@ $("nope").addEventListener("click",function(){settle(false,null)});
 $("again").addEventListener("click",reset);
 $("mName").addEventListener("click",function(){S.mode="name";save();reset()});
 $("mSing").addEventListener("click",function(){S.mode="sing";save();reset()});
-$("aboutBtn").addEventListener("click",function(){hush();buildSettings();view("about")});
+$("aboutBtn").addEventListener("click",function(){hush();stopAuto();buildSettings();view("about")});
 $("done").addEventListener("click",reset);
+$("iVol").addEventListener("input",function(){S.vol=+$("iVol").value;$("volNum").textContent=S.vol;setVol();save()});
+$("iVol").addEventListener("change",function(){audio();hush();tone(60,ctx.currentTime+.05,1.2,.55)});
+[["iWait","wait"],["iSing","sing"]].forEach(function(p){var el=$(p[0]);
+  el.addEventListener("input",function(){var v=secs(el.value,null);if(v!==null){S[p[1]]=v;save()}});
+  el.addEventListener("blur",function(){el.value=S[p[1]]})});
 document.addEventListener("keydown",function(e){
   if(e.metaKey||e.ctrlKey||e.altKey||!$("about").hidden)return;
   var k=e.key.toLowerCase();
@@ -326,9 +444,12 @@ document.addEventListener("keydown",function(e){
   else if(k==="h"&&!$("home").hidden)$("home").click();
   else if(k==="y"&&!$("yes").hidden)$("yes").click();
   else if(k==="x"&&!$("nope").hidden)$("nope").click();
+  else if(k==="arrowleft"&&!$("prev").hidden)$("prev").click();
+  else if(k==="arrowright"&&state==="review"&&!$("go").hidden)$("go").click();
   else if(k==="enter"&&!$("go").hidden){e.preventDefault();$("go").click()}
 });
 reset();
+try{if(window.PIANO)audioPre()}catch(e){ctx=null}
 })();
 </script>
 <script>

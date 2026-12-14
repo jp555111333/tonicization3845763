@@ -16,3 +16,6 @@ Upload the new files over the old ones. The new version shows the second time yo
 
 ## Privacy
 No sign-in, no tracking, nothing sent anywhere. Only your settings are saved, in your own browser.
+
+## Credits
+Piano notes (`piano.js`) are recordings from the Fluid R3 GM soundfont, Creative Commons Attribution 3.0, pre-rendered by the midi-js-soundfonts project (github.com/gleitz/midi-js-soundfonts).
