@@ -52,7 +52,6 @@ h1 span{color:var(--rose)}
 .btn{padding:10px 14px;border:1px solid var(--line);background:var(--rung);border-radius:9px}
 .btn.main{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:default}
-@media (max-width:600px){#quiz .row{min-height:101px;align-content:flex-start}} /* room for two rows of buttons always, so the ladder never shifts under a finger */
 </style>
 <section class="card" id="quiz">
   <div class="modes" role="group" aria-label="Exercise">
@@ -305,7 +304,7 @@ function settle(ok,picked){
   var w=where(Q)+(CADS[S.cad].pick?" Pattern: "+cadLabel(Q)+".":"");
   if(S.mode==="name")set(ok?"Yes, <b>"+label(Q.deg)+"</b>.":"That was <b>"+label(Q.deg)+"</b>"+(picked!=null?", not "+label(picked):"")+".",w);
   else set(ok?"Good. <b>"+label(Q.deg)+"</b> found.":"Not yet. Hear <b>"+label(Q.deg)+"</b> walk home, then sing it again.",w);
-  $("go").textContent=(qn>=S.size?"Results":"Next")+" · tap anywhere";
+  $("go").textContent=qn>=S.size?"Results":"Next"; /* kept short: a longer label wrapped the buttons and pushed the ladder off the screen */
   $("note").textContent="Note";$("home").textContent="Walk it home to "+home();
   show(["go","cad","note","home"]);rungs(picked);
   $("score").textContent=right+" right so far";
