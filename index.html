@@ -52,6 +52,7 @@ h1 span{color:var(--rose)}
 .btn{padding:10px 14px;border:1px solid var(--line);background:var(--rung);border-radius:9px}
 .btn.main{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:default}
+@media (max-width:600px){#quiz .row{min-height:101px;align-content:flex-start}} /* room for two rows of buttons always, so the ladder never shifts under a finger */
 </style>
 <section class="card" id="quiz">
   <div class="modes" role="group" aria-label="Exercise">
@@ -64,8 +65,8 @@ h1 span{color:var(--rose)}
   <div class="row">
     <button class="btn" id="prev" hidden>Previous</button>
     <button class="btn main" id="go">Begin</button>
-    <button class="btn" id="cad" hidden>Tonicization again</button>
-    <button class="btn" id="note" hidden>Note again</button>
+    <button class="btn" id="cad" hidden>Tonicization</button>
+    <button class="btn" id="note" hidden>Note</button>
     <button class="btn" id="home" hidden>Walk it home to Do</button>
     <button class="btn" id="yes" hidden>I had it</button>
     <button class="btn" id="nope" hidden>I missed it</button>
@@ -291,7 +292,7 @@ function next(){
   $("count").textContent="Question "+qn+" of "+S.size;
   $("score").textContent=qn>1?right+" right so far":"";
   $("go").textContent="Next";
-  $("note").textContent=S.mode==="name"?"Note again":"Play the answer";
+  $("note").textContent=S.mode==="name"?"Note":"Play the answer";
   show(["cad","note"]);paint(Q);rungs();play(true);
 }
 function answer(d){
@@ -305,7 +306,7 @@ function settle(ok,picked){
   if(S.mode==="name")set(ok?"Yes, <b>"+label(Q.deg)+"</b>.":"That was <b>"+label(Q.deg)+"</b>"+(picked!=null?", not "+label(picked):"")+".",w);
   else set(ok?"Good. <b>"+label(Q.deg)+"</b> found.":"Not yet. Hear <b>"+label(Q.deg)+"</b> walk home, then sing it again.",w);
   $("go").textContent=(qn>=S.size?"Results":"Next")+" · tap anywhere";
-  $("note").textContent="Note again";$("home").textContent="Walk it home to "+home();
+  $("note").textContent="Note";$("home").textContent="Walk it home to "+home();
   show(["go","cad","note","home"]);rungs(picked);
   $("score").textContent=right+" right so far";
   auto(S.wait,next);
@@ -313,7 +314,7 @@ function settle(ok,picked){
 function reveal(){ /* sing mode: play the answer, then self-mark */
   audio();hush();tone(Q.midi,ctx.currentTime+.05,1.8,.55);
   set("That is <b>"+label(Q.deg)+"</b>. Did you have it?","Be strict: right pitch before the answer played.");
-  show(["cad","note","yes","nope"]);$("note").textContent="Answer again";
+  show(["cad","note","yes","nope"]);$("note").textContent="Answer";
   auto(Math.max(S.wait,5),skip); /* never less than 5 s to mark yourself */
 }
 function skip(){ /* sing mode, no mark given in time: log it unmarked and move on */
@@ -378,7 +379,7 @@ function review(i){ /* step back through a finished session; nothing here change
   $("score").textContent=r.ok===true?"right":r.ok===false?"missed":"not marked";
   var how=r.ok===true?"You had it.":r.ok===null?"Not marked.":r.picked!=null?"You chose "+label(r.picked)+".":"You missed it.";
   set("The note was <b>"+label(Q.deg)+"</b>. "+how,where(Q)+" Pattern: "+cadLabel(Q)+".");
-  $("go").textContent="Next";$("note").textContent="Note again";$("home").textContent="Walk it home to "+home();
+  $("go").textContent="Next";$("note").textContent="Note";$("home").textContent="Walk it home to "+home();
   show(["prev","go","cad","note","home","back"]);
   $("prev").disabled=i===0;$("go").hidden=i>=log.length-1;
   view("quiz");paint(Q);rungs(r.picked);
