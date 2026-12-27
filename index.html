@@ -137,7 +137,7 @@ h1 span{color:var(--rose)}
   <p>Every question picks a new key at random (major, minor or a mix, your choice above) and plays a tonicization, the short chord pattern that tells your ear where Do is. In <em>Hear it, name it</em> a note follows and you tap its rung on the ladder. In <em>See it, sing it</em> you are given a syllable, you sing it, then you play the answer and mark yourself.</p>
   <p>Do, Mi and Sol are the anchors (the tonic chord). Ti and Fa are the two half-step neighbours that pull hardest: Ti up to Do, Fa down to Mi. Start with the anchors and add notes here as they become easy.</p>
   <p>In minor keys the ladder shows the natural minor scale. The dominant chords in the tonicization still use the raised seventh (Ti in Do-based minor), as real music does, so expect to hear both sevenths. The patterns are listed with major-key Roman numerals; in a minor key the same pattern is played in minor.</p>
-  <p>Keys: 1 to 8 pick a rung, C replays the tonicization, N replays the note, Enter moves on. By default the next question starts by itself; you set how many seconds it waits, from 1 to 120. Replaying anything holds the question until you press Next. At the end, Review the questions steps back through the session so you can hear each one again. Only these settings are saved, in this browser. Nothing is tracked or sent anywhere.</p>
+  <p>Keys: 1 to 8 pick a rung, C replays the tonicization, N replays the note, Enter moves on. By default the next question starts by itself; you set how many seconds it waits, from 1 to 120. Replaying anything holds the question. Once a question is answered you never need the Next button: tap any empty part of the screen to move on. At the end, Review the questions steps back through the session so you can hear each one again. Only these settings are saved, in this browser. Nothing is tracked or sent anywhere.</p>
   <p>Piano notes are recordings from the Fluid R3 GM soundfont (Creative Commons Attribution 3.0), prepared by the midi-js-soundfonts project.</p>
   <button class="btn main" id="done">Done</button>
 </section>
@@ -299,12 +299,12 @@ function answer(d){
   var ok=d===Q.deg;settle(ok,d);
 }
 function settle(ok,picked){
-  state="done";if(ok)right++;
+  state="done";doneAt=Date.now();if(ok)right++;
   log.push({q:Q,ok:ok,picked:picked});
   var w=where(Q)+(CADS[S.cad].pick?" Pattern: "+cadLabel(Q)+".":"");
   if(S.mode==="name")set(ok?"Yes, <b>"+label(Q.deg)+"</b>.":"That was <b>"+label(Q.deg)+"</b>"+(picked!=null?", not "+label(picked):"")+".",w);
   else set(ok?"Good. <b>"+label(Q.deg)+"</b> found.":"Not yet. Hear <b>"+label(Q.deg)+"</b> walk home, then sing it again.",w);
-  $("go").textContent=qn>=S.size?"See results":"Next";
+  $("go").textContent=(qn>=S.size?"Results":"Next")+" · tap anywhere";
   $("note").textContent="Note again";$("home").textContent="Walk it home to "+home();
   show(["go","cad","note","home"]);rungs(picked);
   $("score").textContent=right+" right so far";
@@ -434,6 +434,16 @@ $("iVol").addEventListener("change",function(){audio();hush();tone(60,ctx.curren
 [["iWait","wait"],["iSing","sing"]].forEach(function(p){var el=$(p[0]);
   el.addEventListener("input",function(){var v=secs(el.value,null);if(v!==null){S[p[1]]=v;save()}});
   el.addEventListener("blur",function(){el.value=S[p[1]]})});
+/* Rule for all the user's apps: once a question is settled, a tap on any empty part of the screen is Next
+   (it skips the wait, or moves on if replaying has held the question). Buttons, the ladder (gaps included)
+   and the first 0.4 s after the answer are not empty space. */
+var doneAt=0;
+document.addEventListener("click",function(e){
+  if($("quiz").hidden||state!=="done"||$("go").hidden||$("go").disabled)return;
+  if(e.target.closest&&e.target.closest("button,a,label,input,select,#ladder"))return;
+  if(Date.now()-doneAt<400)return;
+  audio();next();
+});
 document.addEventListener("keydown",function(e){
   if(e.metaKey||e.ctrlKey||e.altKey||!$("about").hidden)return;
   var k=e.key.toLowerCase();
