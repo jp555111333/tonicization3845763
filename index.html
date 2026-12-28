@@ -52,6 +52,7 @@ h1 span{color:var(--rose)}
 .btn{padding:10px 14px;border:1px solid var(--line);background:var(--rung);border-radius:9px}
 .btn.main{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:default}
+.btn.sm{padding:5px 11px;font-size:.92rem}.row.pick{margin-bottom:8px}
 </style>
 <section class="card" id="quiz">
   <div class="modes" role="group" aria-label="Exercise">
@@ -126,7 +127,7 @@ h1 span{color:var(--rose)}
   <fieldset><legend>Key</legend><div class="chips" id="sKeys"></div></fieldset>
   <fieldset id="fMinor"><legend>Minor syllables</legend><div class="chips" id="sMinor"></div></fieldset>
   <fieldset><legend>Notes in the draw (scale steps)</legend><div class="chips" id="sNotes"></div></fieldset>
-  <fieldset><legend>Tonicization</legend><div class="chips" id="sCad"></div></fieldset>
+  <fieldset><legend>Tonicization patterns in the draw</legend><div class="row pick"><button type="button" class="btn sm" id="cadAll">Select all</button><button type="button" class="btn sm" id="cadOne">Deselect all but one</button></div><div class="chips" id="sCad"></div></fieldset>
   <fieldset><legend>Sound</legend><div class="chips" id="sSound"></div></fieldset>
   <fieldset><legend>Volume</legend><div class="chips"><label>Quiet <input type="range" id="iVol" min="1" max="10" step="1"> Loud &nbsp;(<span id="volNum"></span>)</label></div></fieldset>
   <fieldset><legend>Register</legend><div class="chips" id="sReg"></div></fieldset>
@@ -137,6 +138,7 @@ h1 span{color:var(--rose)}
   <h2>How it works</h2>
   <p>Every question picks a new key at random (major, minor or a mix, your choice above) and plays a tonicization, the short chord pattern that tells your ear where Do is. In <em>Hear it, name it</em> a note follows and you tap its rung on the ladder. In <em>See it, sing it</em> you are given a syllable, you sing it, then you play the answer and mark yourself.</p>
   <p>Do, Mi and Sol are the anchors (the tonic chord). Ti and Fa are the two half-step neighbours that pull hardest: Ti up to Do, Fa down to Mi. Start with the anchors and add notes here as they become easy.</p>
+  <p>Tick as many tonicization patterns as you like: each question plays one of them, chosen at random, and names it after you answer. At least one stays ticked.</p>
   <p>In minor keys the ladder shows the natural minor scale. The dominant chords in the tonicization still use the raised seventh (Ti in Do-based minor), as real music does, so expect to hear both sevenths. The patterns are listed with major-key Roman numerals; in a minor key the same pattern is played in minor.</p>
   <p>Keys: 1 to 8 pick a rung, C replays the tonicization, N replays the note, Enter moves on. By default the next question starts by itself after a right answer (you set how many seconds it waits, from 1 to 120), and a wrong answer waits for your tap. Replaying anything holds the question. Once a question is answered you never need the Next button: tap anywhere to move on, including the ladder of syllables. Begin works the same way. At the end, Review the questions steps back through the session so you can hear each one again. Only these settings are saved, in this browser. Nothing is tracked or sent anywhere.</p>
   <p>Piano notes are recordings from the Fluid R3 GM soundfont (Creative Commons Attribution 3.0), prepared by the midi-js-soundfonts project.</p>
@@ -169,12 +171,16 @@ var CADS={full:{label:"I – IV – V7 – I",min:"i – iv – V7 – i",ch:[I,
           it6:{label:"I – It+6 – V – I (Italian sixth)",min:"i – It+6 – V – i (Italian sixth)",ch:[I,[-4,0,6,12],[-5,2,7,11],I]},
           fr6:{label:"I – Fr+6 – V – I (French sixth)",min:"i – Fr+6 – V – i (French sixth)",ch:[I,[-4,0,2,6],V,I]},
           ger6:{label:"I – Ger+6 – I6/4 – V7 – I (German sixth)",min:"i – Ger+6 – i6/4 – V7 – i (German sixth)",ch:[I,[-4,0,3,6],I64,V7,I]},
-          random:{label:"Surprise me (a different pattern each question)",pick:true},
           scale:{label:"Scale up and down",ch:null},
           doOnly:{label:"Home note alone (hardest)",ch:[[0]]}};
 function secs(v,d){v=Math.round(+v);return v>=1&&v<=120?v:d}
-var S={mode:"name",notes:[0,2,4,7],cad:"full",reg:"mid",size:10,auto:true,holdWrong:true,wait:5,sing:5,sound:"piano",vol:6,keys:"major",minor:"do"};
-try{var sv=JSON.parse(localStorage.getItem("solfege-ear-settings"));if(sv&&Array.isArray(sv.notes)&&sv.notes.length&&CADS[sv.cad]){S.mode=sv.mode==="sing"?"sing":"name";S.notes=sv.notes.filter(function(n){return n>=0&&n<8});S.cad=sv.cad;S.reg=sv.reg==="low"?"low":"mid";S.size=+sv.size||10;S.auto=sv.auto!==false;S.holdWrong=sv.holdWrong!==false;S.wait=secs(sv.wait,5);S.sing=secs(sv.sing,5);if(sv.sound==="synth")S.sound="synth";if(sv.vol>=1&&sv.vol<=10)S.vol=Math.round(sv.vol);if(sv.keys==="minor"||sv.keys==="mix")S.keys=sv.keys;if(sv.minor==="la")S.minor="la";if(!S.notes.length)S.notes=[0,2,4,7]}}catch(e){}
+var S={mode:"name",notes:[0,2,4,7],cads:["full"],reg:"mid",size:10,auto:true,holdWrong:true,wait:5,sing:5,sound:"piano",vol:6,keys:"major",minor:"do"};
+try{var sv=JSON.parse(localStorage.getItem("solfege-ear-settings"));if(sv&&Array.isArray(sv.notes)&&sv.notes.length&&(CADS[sv.cad]||sv.cad==="random"||Array.isArray(sv.cads))){S.mode=sv.mode==="sing"?"sing":"name";S.notes=sv.notes.filter(function(n){return n>=0&&n<8});S.cads=loadCads(sv);S.reg=sv.reg==="low"?"low":"mid";S.size=+sv.size||10;S.auto=sv.auto!==false;S.holdWrong=sv.holdWrong!==false;S.wait=secs(sv.wait,5);S.sing=secs(sv.sing,5);if(sv.sound==="synth")S.sound="synth";if(sv.vol>=1&&sv.vol<=10)S.vol=Math.round(sv.vol);if(sv.keys==="minor"||sv.keys==="mix")S.keys=sv.keys;if(sv.minor==="la")S.minor="la";if(!S.notes.length)S.notes=[0,2,4,7]}}catch(e){}
+/* Patterns are a checklist (user asked 28 Dec). Older saves had one pattern, or "random" = every chord pattern. */
+function loadCads(sv){var all=Object.keys(CADS),a;
+  if(Array.isArray(sv.cads)){a=all.filter(function(k){return sv.cads.indexOf(k)>=0});return a.length?a:["full"]}
+  if(sv.cad==="random")return all.filter(function(k){return CADS[k].ch&&CADS[k].ch.length>1});
+  return CADS[sv.cad]?[sv.cad]:["full"]}
 function save(){try{localStorage.setItem("solfege-ear-settings",JSON.stringify(S))}catch(e){}}
 
 /* ---------- mode helpers ---------- */
@@ -261,8 +267,7 @@ function draw(){
   do{deg=S.notes[Math.floor(Math.random()*S.notes.length)]}while(Q&&S.notes.length>2&&deg===Q.deg);
   var base=S.reg==="low"?45:57; /* home note between A2–G♯3 or A3–G♯4 */
   var tonic=base+((pc-base%12)+12)%12;
-  var cad=S.cad;
-  if(CADS[cad].pick){var pool=Object.keys(CADS).filter(function(k){return CADS[k].ch&&CADS[k].ch.length>1&&!(Q&&k===Q.cad)});cad=pool[Math.floor(Math.random()*pool.length)]}
+  var pool=S.cads.filter(function(k){return!(Q&&S.cads.length>1&&k===Q.cad)}),cad=pool[Math.floor(Math.random()*pool.length)]; /* one of the ticked patterns, never the same twice running */
   var minor=S.keys==="minor"||(S.keys==="mix"&&Math.random()<.5),name=(minor?MINKEYS:KEYS)[pc];
   Q={cad:cad,pc:pc,deg:deg,minor:minor,sys:S.minor,tonic:tonic,midi:tonic+(minor?MIN:MAJ)[deg],name:name,key:name+(minor?" minor":" major"),letter:spell(name,pc,deg,minor)};
 }
@@ -302,7 +307,7 @@ function answer(d){
 function settle(ok,picked){
   state="done";doneAt=Date.now();if(ok)right++;
   log.push({q:Q,ok:ok,picked:picked});
-  var w=where(Q)+(CADS[S.cad].pick?" Pattern: "+cadLabel(Q)+".":"");
+  var w=where(Q)+(S.cads.length>1?" Pattern: "+cadLabel(Q)+".":"");
   if(S.mode==="name")set(ok?"Yes, <b>"+label(Q.deg)+"</b>.":"That was <b>"+label(Q.deg)+"</b>"+(picked!=null?", not "+label(picked):"")+".",w);
   else set(ok?"Good. <b>"+label(Q.deg)+"</b> found.":"Not yet. Hear <b>"+label(Q.deg)+"</b> walk home, then sing it again.",w);
   $("go").textContent=qn>=S.size?"Results":"Next"; /* kept short: a longer label wrapped the buttons and pushed the ladder off the screen */
@@ -403,7 +408,8 @@ function buildSettings(){
   $("fMinor").hidden=S.keys==="major";
   chips($("sNotes"),"checkbox","n",[0,1,2,3,4,5,6,7].map(function(i){return{v:i,t:noteName(i)}}),function(v){return S.notes.indexOf(v)>=0},function(v,on,inp){
     if(on){S.notes.push(v);S.notes.sort(function(a,b){return a-b})}else if(S.notes.length>2){S.notes=S.notes.filter(function(n){return n!==v})}else{inp.checked=true}save()});
-  chips($("sCad"),"radio","c",Object.keys(CADS).map(function(k){return{v:k,t:CADS[k].label}}),function(v){return S.cad===v},function(v){S.cad=v;save()});
+  chips($("sCad"),"checkbox","c",Object.keys(CADS).map(function(k){return{v:k,t:CADS[k].label}}),function(v){return S.cads.indexOf(v)>=0},function(v,on,inp){
+    if(on){S.cads=Object.keys(CADS).filter(function(k){return k===v||S.cads.indexOf(k)>=0})}else if(S.cads.length>1){S.cads=S.cads.filter(function(k){return k!==v})}else{inp.checked=true}save()});
   chips($("sReg"),"radio","r",[{v:"mid",t:"Higher voice (home note near middle C)"},{v:"low",t:"Lower voice (an octave down)"}],function(v){return S.reg===v},function(v){S.reg=v;save()});
   chips($("sAuto"),"radio","a",[{v:true,t:"Move on by itself"},{v:false,t:"Wait for me to press Next"}],function(v){return S.auto===v},function(v){S.auto=v;save();buildSettings()});
   $("iWait").value=S.wait;$("iSing").value=S.sing;$("iVol").value=S.vol;$("volNum").textContent=S.vol;
@@ -431,6 +437,8 @@ $("mName").addEventListener("click",function(){S.mode="name";save();reset()});
 $("mSing").addEventListener("click",function(){S.mode="sing";save();reset()});
 $("aboutBtn").addEventListener("click",function(){hush();stopAuto();buildSettings();view("about")});
 $("done").addEventListener("click",reset);
+$("cadAll").addEventListener("click",function(){S.cads=Object.keys(CADS);save();buildSettings()});
+$("cadOne").addEventListener("click",function(){S.cads=[S.cads[0]];save();buildSettings()});
 $("iVol").addEventListener("input",function(){S.vol=+$("iVol").value;$("volNum").textContent=S.vol;setVol();save()});
 $("iVol").addEventListener("change",function(){audio();hush();tone(60,ctx.currentTime+.05,1.2,.55)});
 [["iWait","wait"],["iSing","sing"]].forEach(function(p){var el=$(p[0]);
