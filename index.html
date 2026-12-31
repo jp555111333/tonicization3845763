@@ -89,6 +89,16 @@ h1 span{color:var(--rose)}
 .rung.ok .tag,.rung.no .tag,.rung.ok kbd,.rung.no kbd{color:inherit}
 @media (max-width:480px){.rung{padding:7px 12px}.rung .tag{font-size:.78rem}}
 </style>
+<style>
+/* KEYBOARD (review only, 31 Dec). To remove the feature: delete everything marked KEYBOARD in this file. */
+#kb{margin:0 0 12px}#kbSvg{width:100%;height:auto;display:block}
+#kbNames{min-height:1.5em;text-align:center;font-size:1rem;letter-spacing:.04em;margin-top:4px}
+#kbKey{text-align:center;color:var(--soft);font-size:.8rem}
+.kw{fill:#fbf7ec;stroke:#8a7f70;stroke-width:.5}.kbk{fill:#2a2420;stroke:#2a2420;stroke-width:.5}
+.kw.on,.kbk.on{fill:#d9ab45}.kw.ans,.kbk.ans{fill:#b5524b}
+.kdot{fill:#8a3b3b;pointer-events:none}.kdot.b{fill:#fbf7ec}
+</style>
+  <div id="kb" hidden><svg id="kbSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Piano keyboard showing the notes being played"></svg><div id="kbNames">&nbsp;</div><div id="kbKey">gold = tonicization · red = the note · dot = home note</div></div>
   <div id="ladder" aria-label="Solfège ladder, Do at the bottom"></div>
 </section>
 
@@ -132,6 +142,7 @@ h1 span{color:var(--rose)}
   <fieldset><legend>Volume</legend><div class="chips"><label>Quiet <input type="range" id="iVol" min="1" max="10" step="1"> Loud &nbsp;(<span id="volNum"></span>)</label></div></fieldset>
   <fieldset><legend>Register</legend><div class="chips" id="sReg"></div></fieldset>
   <fieldset><legend>After each answer</legend><div class="chips" id="sAuto"></div></fieldset>
+  <fieldset><legend>Piano keys in review</legend><div class="chips" id="sKb"></div></fieldset><!-- KEYBOARD -->
   <fieldset id="fWrong"><legend>After a wrong answer</legend><div class="chips" id="sWrong"></div></fieldset>
   <fieldset id="fPace"><legend>Seconds to wait</legend><div class="chips"><label>Before the next question <input type="number" id="iWait" min="1" max="120" step="1" inputmode="numeric"></label><label>Before the answer plays (See it, sing it) <input type="number" id="iSing" min="1" max="120" step="1" inputmode="numeric"></label></div></fieldset>
   <fieldset><legend>Questions per session</legend><div class="chips" id="sSize"></div></fieldset>
@@ -174,8 +185,8 @@ var CADS={full:{label:"I – IV – V7 – I",min:"i – iv – V7 – i",ch:[I,
           scale:{label:"Scale up and down",ch:null},
           doOnly:{label:"Home note alone (hardest)",ch:[[0]]}};
 function secs(v,d){v=Math.round(+v);return v>=1&&v<=120?v:d}
-var S={mode:"name",notes:[0,2,4,7],cads:["full"],reg:"mid",size:10,auto:true,holdWrong:true,wait:5,sing:5,sound:"piano",vol:6,keys:"major",minor:"do"};
-try{var sv=JSON.parse(localStorage.getItem("solfege-ear-settings"));if(sv&&Array.isArray(sv.notes)&&sv.notes.length&&(CADS[sv.cad]||sv.cad==="random"||Array.isArray(sv.cads))){S.mode=sv.mode==="sing"?"sing":"name";S.notes=sv.notes.filter(function(n){return n>=0&&n<8});S.cads=loadCads(sv);S.reg=sv.reg==="low"?"low":"mid";S.size=+sv.size||10;S.auto=sv.auto!==false;S.holdWrong=sv.holdWrong!==false;S.wait=secs(sv.wait,5);S.sing=secs(sv.sing,5);if(sv.sound==="synth")S.sound="synth";if(sv.vol>=1&&sv.vol<=10)S.vol=Math.round(sv.vol);if(sv.keys==="minor"||sv.keys==="mix")S.keys=sv.keys;if(sv.minor==="la")S.minor="la";if(!S.notes.length)S.notes=[0,2,4,7]}}catch(e){}
+var S={mode:"name",notes:[0,2,4,7],cads:["full"],reg:"mid",size:10,auto:true,holdWrong:true,kb:true,wait:5,sing:5,sound:"piano",vol:6,keys:"major",minor:"do"};
+try{var sv=JSON.parse(localStorage.getItem("solfege-ear-settings"));if(sv&&Array.isArray(sv.notes)&&sv.notes.length&&(CADS[sv.cad]||sv.cad==="random"||Array.isArray(sv.cads))){S.mode=sv.mode==="sing"?"sing":"name";S.notes=sv.notes.filter(function(n){return n>=0&&n<8});S.cads=loadCads(sv);S.reg=sv.reg==="low"?"low":"mid";S.size=+sv.size||10;S.auto=sv.auto!==false;S.holdWrong=sv.holdWrong!==false;S.kb=sv.kb!==false;S.wait=secs(sv.wait,5);S.sing=secs(sv.sing,5);if(sv.sound==="synth")S.sound="synth";if(sv.vol>=1&&sv.vol<=10)S.vol=Math.round(sv.vol);if(sv.keys==="minor"||sv.keys==="mix")S.keys=sv.keys;if(sv.minor==="la")S.minor="la";if(!S.notes.length)S.notes=[0,2,4,7]}}catch(e){}
 /* Patterns are a checklist (user asked 28 Dec). Older saves had one pattern, or "random" = every chord pattern. */
 function loadCads(sv){var all=Object.keys(CADS),a;
   if(Array.isArray(sv.cads)){a=all.filter(function(k){return sv.cads.indexOf(k)>=0});return a.length?a:["full"]}
@@ -230,7 +241,37 @@ function pianoTone(m,t,d,v){
   g.gain.setValueAtTime(lvl,t);g.gain.setValueAtTime(lvl,t+d);g.gain.linearRampToValueAtTime(0,t+d+.12);
   src.connect(g);g.connect(master);src.start(t);src.stop(t+d+.15);live.push(src);
 }
-function tone(m,t,d,v){
+/* KEYBOARD: in review, light each key while its note sounds and name the notes. kind "ans" = the asked note. */
+var kbLit={};
+function kbActive(){return S.kb&&state==="review"}
+function kbBuild(q){
+  var lo=q.tonic-13,hi=q.tonic+12;lo-=((lo%12)+12)%12;hi+=11-(((hi%12)+12)%12);
+  var W=14,H=56,x=0,wh="",bl="",dots="",m,pc,home;
+  for(m=lo;m<=hi;m++){pc=((m%12)+12)%12;home=((m-q.tonic)%12+12)%12===0;
+    if([1,3,6,8,10].indexOf(pc)>=0){bl+='<rect class="kbk" data-m="'+m+'" x="'+(x-4.2)+'" y="0" width="8.4" height="34" rx="1"/>';
+      if(home)dots+='<circle class="kdot b" cx="'+x+'" cy="27" r="2"/>'}
+    else{wh+='<rect class="kw" data-m="'+m+'" x="'+x+'" y="0" width="'+W+'" height="'+H+'" rx="1.5"/>';
+      if(home)dots+='<circle class="kdot" cx="'+(x+W/2)+'" cy="48" r="2.2"/>';x+=W}}
+  var svg=$("kbSvg");svg.setAttribute("viewBox","-0.5 -0.5 "+(x+1)+" "+(H+1));svg.innerHTML=wh+bl+dots;kbLit={};kbPaint();
+}
+function kbName(m,q){ /* letter name spelled for the key: Ra, Me, Fi, Le and Te get their own letters */
+  var off=((m-q.tonic)%12+12)%12,li=(LET.indexOf(q.name[0])+[0,1,1,2,2,3,3,4,5,5,6,6][off])%7,diff=((((m%12)+12)%12-NAT[li]+18)%12)-6;
+  return LET[li]+({"-2":"♭♭","-1":"♭","0":"","1":"♯","2":"×"}[diff]||"");
+}
+function kbPaint(){
+  var svg=$("kbSvg");if(!svg)return;
+  Array.prototype.forEach.call(svg.querySelectorAll("[data-m]"),function(k){var kind=kbLit[k.getAttribute("data-m")];
+    k.classList.toggle("on",kind==="on");k.classList.toggle("ans",kind==="ans")});
+  var ms=Object.keys(kbLit).map(Number).sort(function(a,b){return a-b});
+  $("kbNames").textContent=ms.length&&Q?ms.map(function(m){return kbName(m,Q)}).join("  "):"\u00a0";
+}
+function kbNote(m,t,d,kind){
+  var dt=Math.max(0,t-ctx.currentTime);
+  later(function(){kbLit[m]=kind||"on";kbPaint()},dt);later(function(){delete kbLit[m];kbPaint()},dt+Math.max(.1,d-.04));
+}
+/* end KEYBOARD */
+function tone(m,t,d,v,kind){
+  if(kbActive())kbNote(m,t,d,kind); /* KEYBOARD */
   if(S.sound==="piano"&&pianoReady)return pianoTone(m,t,d,v);
   var f=440*Math.pow(2,(m-69)/12),g=ctx.createGain();
   g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+.015);
@@ -240,7 +281,7 @@ function tone(m,t,d,v){
     var o=ctx.createOscillator(),og=ctx.createGain();o.type=p[0];o.frequency.value=f*p[1];og.gain.value=p[2];
     o.connect(og);og.connect(g);o.start(t);o.stop(t+d+.05);live.push(o)});
 }
-function hush(){live.forEach(function(o){try{o.stop()}catch(e){}});live=[];timers.forEach(clearTimeout);timers=[]}
+function hush(){live.forEach(function(o){try{o.stop()}catch(e){}});live=[];timers.forEach(clearTimeout);timers=[];kbLit={};kbPaint() /* KEYBOARD */}
 function later(fn,sec){timers.push(setTimeout(fn,sec*1000))}
 var autoT=null; /* moves on by itself; any replay button cancels it */
 function auto(sec,fn){clearTimeout(autoT);autoT=null;if(S.auto)autoT=setTimeout(function(){autoT=null;fn()},sec*1000)}
@@ -279,13 +320,13 @@ function play(withCadence){
   if(state==="listen"||state==="ask"){
     if(withCadence)set("Listen for where "+home()+" is…","");
     if(S.mode==="name"){
-      tone(Q.midi,t0+len,1.6,.55);
+      tone(Q.midi,t0+len,1.6,.55,"ans");
       later(function(){if(state==="listen"||state==="ask"){state="ask";set("Which note is that?","Tap its rung on the ladder.");rungs()}},len);
     }else{
       later(function(){if(state==="listen"||state==="ask"){state="ask";set("Now sing <b>"+label(Q.deg)+"</b>.",S.auto?"Hold it. The answer plays in "+S.sing+" seconds.":"Hold it, then play the answer and compare.");rungs();auto(S.sing,reveal)}},Math.max(0,len-.35));
     }
-  }else if(!withCadence){tone(Q.midi,t0,1.6,.55)}
-  else{tone(Q.midi,t0+len,1.6,.55)}
+  }else if(!withCadence){tone(Q.midi,t0,1.6,.55,"ans")}
+  else{tone(Q.midi,t0+len,1.6,.55,"ans")}
 }
 function set(p,d){$("prompt").innerHTML=p;$("detail").textContent=d}
 function show(ids){["prev","go","cad","note","home","yes","nope","back"].forEach(function(i){$(i).hidden=ids.indexOf(i)<0})}
@@ -359,6 +400,7 @@ function rungs(picked){
 /* ---------- session ---------- */
 function reset(){
   hush();stopAuto();Q=null;qn=0;right=0;log=[];state="idle";idleAt=Date.now();
+  $("kb").hidden=true; /* KEYBOARD */
   document.querySelector(".modes").hidden=false;
   $("mName").setAttribute("aria-pressed",S.mode==="name");$("mSing").setAttribute("aria-pressed",S.mode==="sing");
   $("count").textContent="Question 1 of "+S.size;$("score").textContent="";$("go").textContent="Begin · tap anywhere";
@@ -388,6 +430,7 @@ function review(i){ /* step back through a finished session; nothing here change
   show(["prev","go","cad","note","home","back"]);
   $("prev").disabled=i===0;$("go").hidden=i>=log.length-1;
   view("quiz");paint(Q);rungs(r.picked);
+  $("kb").hidden=!S.kb;if(S.kb)kbBuild(Q); /* KEYBOARD */
 }
 function view(v){["quiz","results","about"].forEach(function(i){$(i).hidden=i!==v});$("aboutBtn").hidden=v==="about"}
 
@@ -415,6 +458,7 @@ function buildSettings(){
   $("iWait").value=S.wait;$("iSing").value=S.sing;$("iVol").value=S.vol;$("volNum").textContent=S.vol;
   chips($("sSound"),"radio","snd",[{v:"piano",t:"Piano"},{v:"synth",t:"Synthesizer"}],function(v){return S.sound===v},function(v){S.sound=v;save();audio();hush();tone(60,ctx.currentTime+.05,1.2,.55)});
   $("fPace").hidden=!S.auto;$("fWrong").hidden=!S.auto;
+  chips($("sKb"),"radio","kb",[{v:true,t:"Show the keys and note names"},{v:false,t:"Hide"}],function(v){return S.kb===v},function(v){S.kb=v;save()}); /* KEYBOARD */
   chips($("sWrong"),"radio","w",[{v:true,t:"Wait for my tap"},{v:false,t:"Move on by itself too"}],function(v){return S.holdWrong===v},function(v){S.holdWrong=v;save()});
   chips($("sSize"),"radio","s",[5,10,15,20,30].map(function(n){return{v:n,t:String(n)}}),function(v){return S.size===v},function(v){S.size=v;save()});
 }
